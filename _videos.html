@@ -1,0 +1,124 @@
+{% assign base = './' %}
+{% if page.appendix %}{% assign base = '../' %}{% endif %}
+{% assign recordings = site.static_files | sort: 'path' %}
+{% assign count_a = 0 %}
+{% assign count_b = 0 %}
+{% assign total = 0 %}
+{% capture playlist %}{% for file in recordings %}
+  {% assign ext = file.extname | downcase %}
+  {% unless ext == '.mp4' or ext == '.webm' or ext == '.mov' or ext == '.m4v' or ext == '.ogv' %}{% continue %}{% endunless %}
+  {% assign parts = file.path | prepend: '/' | replace: '//', '/' | split: '/' %}
+  {% assign prefix = '' %}
+  {% if parts.size == 3 and parts[1] == 'videos' %}
+    {% assign prefix = 'videos/' %}
+  {% elsif parts.size != 2 %}
+    {% continue %}
+  {% endif %}
+  {% assign display = file.name | remove: file.extname | replace: '_', ' ' | strip %}
+  {% assign suffix = display | downcase | remove: ' ' | remove: '-' | slice: -9, 9 %}
+  {% if suffix == 'appendixa' %}
+    {% assign group = 'A' %}
+    {% assign count_a = count_a | plus: 1 %}
+  {% elsif suffix == 'appendixb' %}
+    {% assign group = 'B' %}
+    {% assign count_b = count_b | plus: 1 %}
+  {% else %}
+    {% continue %}
+  {% endif %}
+  {% if group == page.appendix %}
+    {% assign total = total | plus: 1 %}
+    <li>
+      <a class="entry" href="{{ base }}{{ prefix }}{{ file.name | url_encode | replace: '+', '%20' }}" data-id="{{ prefix }}{{ file.name | escape }}" title="{{ file.name | escape }}">
+        <svg aria-hidden="true" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13"/><path d="M11 8.7 19.8 14 11 19.3Z"/></svg>
+        <span class="name">{{ display | split: '-Appendix' | first | strip | escape }}</span>
+        <span class="format">{{ ext | remove: '.' | upcase }}</span>
+      </a>
+    </li>
+  {% endif %}
+{% endfor %}{% endcapture %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.appendix %}Appendix {{ page.appendix }} · {% endif %}Supplementary videos</title>
+  {% unless page.appendix %}
+  <script>
+    // Older citations point to the original index followed by a filename.
+    function followCitation() {
+      let filename;
+      try { filename = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+      const group = filename.match(/appendix[ _-]*([ab])\s*\.(mp4|mov|m4v|webm|ogv)$/i);
+      if (group) location.replace('./appendix-' + group[1].toLowerCase() + '/' + location.hash);
+    }
+    followCitation();
+    window.addEventListener('hashchange', followCitation);
+  </script>
+  {% endunless %}
+  <link rel="stylesheet" href="{{ base }}videos.css">
+</head>
+<body class="{% if page.appendix %}appendix-{{ page.appendix | downcase }}{% else %}index{% endif %}">
+<main>
+{% unless page.appendix %}
+  <header>
+    <div class="label">Thesis appendices</div>
+    <h1>Supplementary videos</h1>
+  </header>
+  <nav class="collections" aria-label="Choose an appendix">
+    {% assign groups = 'A,B' | split: ',' %}
+    {% for letter in groups %}
+    {% if letter == 'A' %}{% assign count = count_a %}{% else %}{% assign count = count_b %}{% endif %}
+    <a class="collection appendix-{{ letter | downcase }}" href="./appendix-{{ letter | downcase }}/">
+      <svg class="lines" viewBox="0 0 200 200" aria-hidden="true">
+        {% for step in (1..16) %}<ellipse cx="125" cy="112" rx="91" ry="46" transform="rotate({{ step | times: 8 }} 125 112)"/>{% endfor %}
+      </svg>
+      <h2>Appendix {{ letter }}</h2>
+      <span>{{ count }} {% if count == 1 %}video{% else %}videos{% endif %}</span>
+      <svg class="arrow" aria-hidden="true" viewBox="0 0 28 28"><path d="M3 14H24M16 6l8 8-8 8"/></svg>
+    </a>
+    {% endfor %}
+  </nav>
+{% else %}
+  <header>
+    <div class="bar">
+      <a class="label" href="../"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>Supplementary videos</a>
+      <nav class="tabs" aria-label="Appendices">
+        <a href="../appendix-a/" {% if page.appendix == 'A' %}aria-current="page"{% endif %}>Appendix A</a>
+        <a href="../appendix-b/" {% if page.appendix == 'B' %}aria-current="page"{% endif %}>Appendix B</a>
+      </nav>
+    </div>
+    <h1>Appendix {{ page.appendix }}</h1>
+  </header>
+  {% if total == 0 %}
+  <p>No videos are available for this appendix yet.</p>
+  {% else %}
+  <div class="layout">
+    <section id="viewer" aria-label="Video player" hidden>
+      <video controls playsinline preload="metadata" aria-labelledby="title"></video>
+      <div class="details">
+        <h2 id="title" aria-live="polite"></h2>
+        <div class="actions">
+          <button type="button" id="copy">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6M10 7l3-3a5 5 0 0 1 7 7l-3 3M14 17l-3 3a5 5 0 0 1-7-7l3-3"/></svg>
+            <span aria-live="polite">Copy link</span>
+          </button>
+          <a download id="download">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            Download
+          </a>
+        </div>
+      </div>
+      <input id="address" type="text" readonly hidden aria-label="Copy this video link">
+      <p id="message" role="status" hidden>This browser could not play the video. Download it to watch in a media player.</p>
+    </section>
+    <nav aria-label="Video index">
+      <div class="heading"><h2>Video index</h2><span>{{ total }} {% if total == 1 %}video{% else %}videos{% endif %}</span></div>
+      <ol>{{ playlist | strip }}</ol>
+    </nav>
+  </div>
+  <script src="../player.js"></script>
+  {% endif %}
+{% endunless %}
+</main>
+</body>
+</html>
