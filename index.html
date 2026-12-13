@@ -1,0 +1,111 @@
+---
+layout: null
+---
+{% assign recordings = site.static_files | sort: 'path' %}
+{% assign total = 0 %}
+{% capture playlist %}{% for file in recordings %}
+  {% assign ext = file.extname | downcase %}
+  {% assign fullpath = file.path | prepend: '/' | replace: '//', '/' %}
+  {% assign parts = fullpath | split: '/' %}
+  {% assign prefix = '' %}
+  {% if parts.size == 3 and parts[1] == 'videos' %}{% assign prefix = 'videos/' %}{% endif %}
+  {% if parts.size == 2 or prefix == 'videos/' %}
+    {% if ext == '.mp4' or ext == '.webm' or ext == '.mov' or ext == '.m4v' or ext == '.ogv' %}
+      {% assign total = total | plus: 1 %}
+      {% assign code = total | prepend: '0' | slice: -2, 2 %}
+      {% assign display = file.name | remove: file.extname | replace: '_', ' ' %}
+      <li><a class="entry" href="{{ prefix }}{{ file.name | url_encode | replace: '+', '%20' }}" data-id="{{ prefix }}{{ file.name | escape }}"><span class="num">{{ code }}</span><span class="name">{{ display | escape }}</span><span class="play" aria-hidden="true">▶</span></a></li>
+    {% endif %}
+  {% endif %}
+{% endfor %}{% endcapture %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplementary videos · Thesis appendix</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f2;color:#162e38;font:16px/1.55 system-ui,sans-serif;--ink:#162e38;--accent:#096855;--line:#cdd6d1}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,5vw,66px)}
+header{border-top:3px solid var(--ink);padding-top:18px;margin-bottom:clamp(20px,4vw,48px)}
+.eyebrow,.num{font:600 13px/1.45 ui-monospace,monospace;color:var(--accent);letter-spacing:.09em}
+.eyebrow{display:flex;align-items:center;gap:10px;text-transform:uppercase}
+.eyebrow:before{content:"";height:10px;width:10px;background:var(--accent);border-radius:50%}
+h1{font:normal clamp(36px,5.7vw,72px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:14px 0 0;text-wrap:balance}
+h2,p{margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(270px,1fr);align-items:start;gap:clamp(22px,3.5vw,48px)}
+video{width:100%;aspect-ratio:16/9;display:block;background:#101e25;border-radius:6px;object-fit:contain}
+.details,.heading{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.details{margin-top:16px}
+h2{font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:4px}
+#download{white-space:nowrap;font-weight:600;font-size:14px}
+#message{margin-top:12px;color:#52666c;font-size:15px}
+.heading{border-bottom:2px solid var(--ink);padding-bottom:12px}
+ol{list-style:none;margin:0;padding:0}
+.entry{display:grid;grid-template-columns:26px minmax(0,1fr) 14px;gap:10px;padding:14px 12px;align-items:center;border-bottom:1px solid var(--line);text-decoration:none;font-size:15px;color:var(--ink)}
+.name{overflow-wrap:anywhere}
+.entry[aria-current=true]{background:#deece6;box-shadow:inset 3px 0 var(--accent);font-weight:600}
+.play{color:var(--accent);font-size:12px;visibility:hidden}
+.entry[aria-current=true] .play,.entry:hover .play{visibility:visible}
+.entry:hover{background:#e7f0ec}
+a:focus-visible{outline:3px solid #a94d08;outline-offset:3px}
+@media(max-width:780px){.layout{grid-template-columns:minmax(0,1fr)}.details{flex-wrap:wrap;gap:6px 18px}}
+</style>
+<main>
+<header><div class="eyebrow">Thesis appendix</div><h1>Supplementary videos</h1></header>
+{% if total == 0 %}
+<p>The recordings will appear here as they become available.</p>
+{% else %}
+<div class="layout">
+<section aria-label="Video player" id="viewer" hidden>
+  <video controls playsinline preload="metadata" aria-labelledby="title"></video>
+  <div class="details">
+    <h2 id="title" aria-live="polite"></h2>
+    <a download id="download">Download ↓</a>
+  </div>
+  <p id="message" role="status" hidden>This video could not be played here. Download it to watch in a media player.</p>
+</section>
+<nav aria-label="Video index">
+  <div class="heading"><h2>Video index</h2><span class="num">{{ total }} {% if total == 1 %}file{% else %}files{% endif %}</span></div>
+  <ol>{{ playlist }}</ol>
+</nav>
+</div>
+<script>
+const links = Array.from(document.querySelectorAll('.entry'));
+const video = document.querySelector('video');
+const viewer = document.getElementById('viewer');
+const message = document.getElementById('message');
+function selectVideo(link) {
+  if (link.getAttribute('aria-current') === 'true') return;
+  video.pause();
+  for (const item of links) item.removeAttribute('aria-current');
+  link.setAttribute('aria-current', 'true');
+  document.getElementById('title').textContent = link.querySelector('.name').textContent;
+  document.getElementById('download').href = link.href;
+  message.hidden = true;
+  video.src = link.href;
+  viewer.hidden = false;
+}
+function fromAddress() {
+  const key = location.hash.slice(1);
+  selectVideo(links.find(a => encodeURIComponent(a.dataset.id) === key) || links[0]);
+}
+for (const link of links) {
+  link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const hash = '#' + encodeURIComponent(link.dataset.id);
+    if (location.hash !== hash) history.pushState(null, '', hash);
+    selectVideo(link);
+    if (matchMedia('(max-width:780px)').matches) viewer.scrollIntoView({block:'start'});
+    video.play().catch(() => { if (video.error) message.hidden = false; });
+  });
+}
+video.addEventListener('error', () => { message.hidden = false; });
+window.addEventListener('hashchange', fromAddress);
+fromAddress();
+</script>
+{% endif %}
+</main>
+</html>
